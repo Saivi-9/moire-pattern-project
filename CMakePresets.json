@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "WindowsVS2026",
+      "displayName": "Windows Visual Studio 2026 (x64)",
+      "description": "Configures MoireLab using the installed Gorgon SDK in Program Files (x86).",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "C:/Program Files (x86)/Gorgon"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "LinuxDefault",
+      "displayName": "Linux Default (Ninja Multi-Config)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "Win-Release",
+      "displayName": "Build Release (Windows)",
+      "configurePreset": "WindowsVS2026",
+      "configuration": "Release"
+    },
+    {
+      "name": "Win-Debug",
+      "displayName": "Build Debug (Windows)",
+      "configurePreset": "WindowsVS2026",
+      "configuration": "Debug"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+build/
+out/
+.vs/
+Bin/*.exe
+Bin/*.pdb
+Bin/*.ilk
+compile_commands.json
