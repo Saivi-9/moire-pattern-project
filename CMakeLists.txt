@@ -31,6 +31,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE Gorgon::Gorgon)
 
 # Set output to the local 'Bin' folder for easy access during development
 set_target_properties(${PROJECT_NAME} PROPERTIES
+    DEBUG_POSTFIX "_d"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/Bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/Bin"

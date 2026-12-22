@@ -18,6 +18,10 @@ int Main(const std::vector<std::string> &args) {
         allow = app.Quit();
     });
 
+    window.DestroyedEvent.Register([&window]() {
+        window.Quit();
+    });
+
     window.Run();
 
     return 0;

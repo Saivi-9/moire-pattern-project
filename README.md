@@ -12,7 +12,7 @@ cmake --build build --config Release
 .\Bin\MoireLab.exe
 ```
 
-To build Debug instead:
+To build Debug instead (outputs `Bin/MoireLab_d.exe` so it won't overwrite the faster Release `Bin/MoireLab.exe`):
 
 ```powershell
 cmake --build build --config Debug
@@ -37,12 +37,14 @@ cmake --build build --config Debug
 4. **Concentric Rings Moire** – Offset concentric circles (`36` units) producing hyperbolic interference fringes
 5. **Aliasing vs SSAA Split** – Fine lines at `200x200` showing 1× point sampling (left) vs 4×4 SSAA (right)
 6. **Nyquist Violation (Low Res)** – Fine square grid sampled at `100x100` in split comparison mode
+7. **Animated Moire Sweep** – Live rotating color-coded grids at `400x400` demonstrating evolving interference fringes
 
 ## Interactive Controls
 
+- **Animation (`Play`/`Pause`)**: Uses Gorgon's `BeforeFrameEvent` + `Time::DeltaTime()` loop with three modes: **Rotate Overlay**, **Translate Drift**, and **Scale Pulse**, plus adjustable **Speed**.
 - **Mouse Drag on Canvas**: Translates the overlay pattern live in world space when overlay is enabled.
 - **`-1 deg` / `+1 deg`**: Quick rotation steps for the overlay pattern.
-- **`Reset`**: Resets overlay offset to `(0, 0)` and zoom to `1x`.
+- **`Reset`**: Pauses animation and resets overlay offset to `(0, 0)` and zoom to `1x`.
 - **`Save`**: Exports the crisp displayed image (`displayBitmap`) to PNG for report screenshots.
 
 ## Lecturer Submission Files

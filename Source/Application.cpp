@@ -6,6 +6,8 @@
 
 #include <Gorgon/Containers/Image.h>
 #include <Gorgon/Graphics/Color.h>
+#include <Gorgon/Main.h>
+#include <Gorgon/Time.h>
 #include <Gorgon/UI/Dialog.h>
 
 constexpr std::array<int, 6> Application::resolutions;
@@ -50,6 +52,17 @@ Application::RenderMode indexToRenderMode(int idx) {
         return Application::RenderMode::SplitComparison;
     default:
         return Application::RenderMode::Aliased1x;
+    }
+}
+
+Application::AnimationMode indexToAnimMode(int idx) {
+    switch(idx) {
+    case 1:
+        return Application::AnimationMode::TranslateDrift;
+    case 2:
+        return Application::AnimationMode::ScalePulse;
+    default:
+        return Application::AnimationMode::RotateOverlay;
     }
 }
 
@@ -387,11 +400,89 @@ void Application::applyPreset(int presetIndex) {
         zoom = 0;
         break;
 
+    case 6: // Animated Moire Sweep
+        baseType.SetSelectedIndex(1);
+        baseSpacing = 12.0f;
+        baseWidth = 3.5f;
+        baseScale = 1.0f;
+        enableOverlay = true;
+        overlayType.SetSelectedIndex(1);
+        overlaySpacing = 12.0f;
+        overlayWidth = 3.5f;
+        overlayAngle = 2.0f;
+        overlayScale = 1.0f;
+        overlayOffset = {0.0f, 0.0f};
+        resDropdown.SetSelectedIndex(1);   // 400x400 for smooth real-time FPS
+        aaDropdown.SetSelectedIndex(0);    // Aliased 1x
+        blendDropdown.SetSelectedIndex(1); // Distinct Colors
+        animModeDropdown.SetSelectedIndex(0); // Rotate Overlay
+        animSpeed = 3.0f;
+        zoom = 0;
+        break;
+
     default:
         break;
     }
 
     updatingUI = false;
+    setAnimating(presetIndex == 6);
+    Run();
+}
+
+void Application::setAnimating(bool play) {
+    isAnimating = play;
+    btnPlayPause.Text = play ? "Pause" : "Play";
+
+    if(play) {
+        animAngle = static_cast<float>(overlayAngle);
+        animPhase = 0.0f;
+        animBaseOffset = static_cast<Gorgon::Geometry::Pointf>(overlayOffset);
+        animBaseScale = std::max(0.05f, static_cast<float>(overlayScale));
+    }
+}
+
+void Application::DoFrame(unsigned int delta) {
+    if(!isAnimating || isDragging || !enableOverlay.GetState()) {
+        return;
+    }
+
+    // Clamp delta time to avoid jumps after moving the window or closing dialogs
+    const float dt = std::min(static_cast<float>(delta) / 1000.0f, 0.05f);
+    if(dt <= 0.0f) {
+        return;
+    }
+
+    const float speed = static_cast<float>(animSpeed);
+    const AnimationMode mode = indexToAnimMode(getDropdownIndex(animModeDropdown, 0));
+
+    updatingUI = true;
+    switch(mode) {
+    case AnimationMode::RotateOverlay:
+        animAngle += speed * dt;
+        animAngle = positiveMod(animAngle + 180.0f, 360.0f) - 180.0f;
+        overlayAngle = std::round(animAngle * 100.0f) / 100.0f;
+        break;
+
+    case AnimationMode::TranslateDrift: {
+        animPhase += speed * 0.4f * dt;
+        const float dx = 45.0f * std::sin(animPhase);
+        const float dy = 20.0f * std::sin(animPhase * 0.5f);
+        overlayOffset = {
+            std::round((animBaseOffset.X + dx) * 10.0f) / 10.0f,
+            std::round((animBaseOffset.Y + dy) * 10.0f) / 10.0f
+        };
+        break;
+    }
+
+    case AnimationMode::ScalePulse: {
+        animPhase += speed * 0.5f * dt;
+        const float s = std::max(0.2f, animBaseScale * (1.0f + 0.15f * std::sin(animPhase)));
+        overlayScale = std::round(s * 1000.0f) / 1000.0f;
+        break;
+    }
+    }
+    updatingUI = false;
+
     Run();
 }
 
@@ -399,6 +490,7 @@ void Application::buildsettingsui() {
     lblPreset.Text = "Demo Presets";
     lblBase.Text = "Base Pattern";
     lblOverlay.Text = "Overlay Pattern";
+    lblAnim.Text = "Animation";
     lblSampling.Text = "Sampling & Rendering";
     lblMetrics.Text = "Live Metrics";
 
@@ -409,6 +501,7 @@ void Application::buildsettingsui() {
     presetDropdown.List.Add("Concentric Rings Moire");
     presetDropdown.List.Add("Aliasing vs SSAA Split");
     presetDropdown.List.Add("Nyquist Violation (Low Res)");
+    presetDropdown.List.Add("Animated Moire Sweep");
     presetDropdown.SetSelectedIndex(0);
 
     // Base pattern options
@@ -459,6 +552,15 @@ void Application::buildsettingsui() {
     resetView.Text = "Reset";
     resetView.SetWidth(5);
 
+    // Animation controls
+    btnPlayPause.Text = "Play";
+    btnPlayPause.SetWidth(5);
+    animModeDropdown.List.Add("Rotate Overlay");
+    animModeDropdown.List.Add("Translate Drift");
+    animModeDropdown.List.Add("Scale Pulse");
+    animModeDropdown.SetSelectedIndex(0);
+    animSpeed = 3.0f;
+
     // Bind live update events
     auto triggerRun = [this]() {
         if(!updatingUI) {
@@ -489,9 +591,20 @@ void Application::buildsettingsui() {
     aaDropdown.ChangedEvent.Register([triggerRun](long) { triggerRun(); });
     blendDropdown.ChangedEvent.Register([triggerRun](long) { triggerRun(); });
 
+    btnPlayPause.ClickEvent.Register([this]() {
+        setAnimating(!isAnimating);
+    });
+
+    animModeDropdown.ChangedEvent.Register([this](long) {
+        if(!updatingUI && isAnimating) {
+            setAnimating(true);
+        }
+    });
+
     rotMinus.ClickEvent.Register([this]() {
         updatingUI = true;
         overlayAngle = static_cast<float>(overlayAngle) - 1.0f;
+        animAngle = static_cast<float>(overlayAngle);
         updatingUI = false;
         Run();
     });
@@ -499,11 +612,13 @@ void Application::buildsettingsui() {
     rotPlus.ClickEvent.Register([this]() {
         updatingUI = true;
         overlayAngle = static_cast<float>(overlayAngle) + 1.0f;
+        animAngle = static_cast<float>(overlayAngle);
         updatingUI = false;
         Run();
     });
 
     resetView.ClickEvent.Register([this]() {
+        setAnimating(false);
         updatingUI = true;
         overlayOffset = {0.0f, 0.0f};
         zoom = 0;
@@ -533,6 +648,10 @@ void Application::buildsettingsui() {
         << 5 << "Scale"   << 8 << overlayScale   << sideorganizer.Break
         << 5 << "Offset"  << 8 << overlayOffset  << sideorganizer.Break
 
+        << 13 << lblAnim << sideorganizer.Break
+        << 5 << btnPlayPause << 8 << animModeDropdown << sideorganizer.Break
+        << 5 << "Speed" << 8 << animSpeed << sideorganizer.Break
+
         << 13 << lblSampling << sideorganizer.Break
         << 5 << "Res"    << 8 << resDropdown   << sideorganizer.Break
         << 5 << "Render" << 8 << aaDropdown    << sideorganizer.Break
@@ -560,8 +679,9 @@ void Application::Run() {
     const LayerParams base = readBaseParams();
     const LayerParams overlay = readOverlayParams();
 
-    bitmap.Resize(res, res, Gorgon::Graphics::ColorMode::RGBA);
-    bitmap.Clear();
+    if(!bitmap.HasData() || bitmap.GetWidth() != res || bitmap.GetHeight() != res) {
+        bitmap.Resize(res, res, Gorgon::Graphics::ColorMode::RGBA);
+    }
 
     const int splitX = res / 2;
     const Gorgon::Graphics::RGBA dividerColor(220, 60, 40, 255);
@@ -595,11 +715,16 @@ void Application::Redraw() {
 
     const int targetSize = BASE_DISPLAY_SIZE * zoomrates[zoom];
     // Use NearestNeighbor so low-resolution sampling pixels remain crisp squares.
-    displayBitmap = bitmap.Scale(
-        targetSize,
-        targetSize,
-        Gorgon::Containers::InterpolationMethod::NearestNeighbor
-    );
+    if(targetSize == bitmap.GetWidth() && targetSize == bitmap.GetHeight()) {
+        displayBitmap = bitmap.Duplicate();
+    }
+    else {
+        displayBitmap = bitmap.Scale(
+            targetSize,
+            targetSize,
+            Gorgon::Containers::InterpolationMethod::NearestNeighbor
+        );
+    }
 
     // Draw subtle pixel grid lines when each rendered sample spans at least 6 display pixels
     const int res = std::max(1, bitmap.GetWidth());
@@ -742,8 +867,26 @@ Application::Application(UI::Window &window) :
     buildsettingsui();
     layerbox.Refresh();
     applyPreset(0);
+
+    window.DestroyedEvent.Register([this]() {
+        setAnimating(false);
+        this->window.Quit();
+    });
+
+    frameToken = Gorgon::BeforeFrameEvent.Register([this]() {
+        this->DoFrame(Gorgon::Time::DeltaTime());
+    });
+}
+
+Application::~Application() {
+    if(frameToken != 0) {
+        Gorgon::BeforeFrameEvent.Unregister(frameToken);
+        frameToken = 0;
+    }
 }
 
 bool Application::Quit() {
+    setAnimating(false);
+    window.Quit();
     return true;
 }

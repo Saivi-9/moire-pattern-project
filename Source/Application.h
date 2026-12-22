@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include <Gorgon/Event.h>
 #include <Gorgon/UI/Window.h>
 #include <Gorgon/UI/Organizers/Flow.h>
 #include <Gorgon/Graphics/Bitmap.h>
@@ -56,6 +57,12 @@ public:
         SplitComparison = 2
     };
 
+    enum class AnimationMode {
+        RotateOverlay = 0,
+        TranslateDrift = 1,
+        ScalePulse = 2
+    };
+
     struct LayerParams {
         PatternType type = PatternType::ParallelLines;
         float spacing = 12.0f;
@@ -71,8 +78,14 @@ public:
     /// Initializes the UI controls, canvas layer, input handlers, and default preset.
     explicit Application(UI::Window &window);
 
+    /// Unregisters the frame animation handler.
+    ~Application();
+
     /// Renders the Moire pattern into the offscreen bitmap and updates the display.
     void Run();
+
+    /// Advances active animation using elapsed frame time in milliseconds.
+    void DoFrame(unsigned int delta);
 
     /// Called when the user closes the window. Returns true to allow closing.
     bool Quit();
@@ -86,6 +99,9 @@ private:
 
     /// Applies one of the curated demonstration presets and re-renders.
     void applyPreset(int presetIndex);
+
+    /// Enables or pauses animation and anchors baselines cleanly.
+    void setAnimating(bool play);
 
     /// Updates live resolution, Nyquist limit, and theoretical Moire beat readouts.
     void updateMetricsLabel(int res, const LayerParams &base, const LayerParams &overlay, bool overlayOn);
@@ -142,6 +158,7 @@ private:
     Widgets::Label lblPreset{Widgets::Registry::Label_Bold};
     Widgets::Label lblBase{Widgets::Registry::Label_Bold};
     Widgets::Label lblOverlay{Widgets::Registry::Label_Bold};
+    Widgets::Label lblAnim{Widgets::Registry::Label_Bold};
     Widgets::Label lblSampling{Widgets::Registry::Label_Bold};
     Widgets::Label lblMetrics{Widgets::Registry::Label_Bold};
 
@@ -163,6 +180,11 @@ private:
     Widgets::Numberbox overlayScale;
     Widgets::Pointfbox overlayOffset;
 
+    // Animation controls
+    Widgets::Button btnPlayPause;
+    Widgets::DropdownList<std::string> animModeDropdown;
+    Widgets::Numberbox animSpeed;
+
     // Sampling & rendering controls
     Widgets::DropdownList<std::string> resDropdown;
     Widgets::DropdownList<std::string> aaDropdown;
@@ -181,6 +203,14 @@ private:
     bool updatingUI = false;
     bool isDragging = false;
     Gorgon::Geometry::Point lastDragPos = {0, 0};
+
+    // Animation state
+    bool isAnimating = false;
+    float animAngle = 0.0f;
+    float animPhase = 0.0f;
+    Gorgon::Geometry::Pointf animBaseOffset = {0.0f, 0.0f};
+    float animBaseScale = 1.0f;
+    Gorgon::Event<>::Token frameToken = 0;
 
     UI::Window &window;
 };
